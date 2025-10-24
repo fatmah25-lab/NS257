@@ -1,0 +1,183 @@
+
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>🌿 نسمة — بوابة الضيافة الذكية</title>
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;600;700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<style>
+  body {
+    font-family: 'Montserrat', sans-serif;
+    background: linear-gradient(to right, #d4fc79, #96e6a1);
+    color: #222;
+    margin: 0;
+    padding: 0;
+    direction: rtl;
+  }
+
+  header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 10px 20px;
+    background: rgba(255,255,255,0.2);
+    font-weight: 600;
+    position: relative;
+  }
+
+  header img { width: 40px; vertical-align: middle; }
+
+  #langToggle {
+    cursor: pointer;
+    font-size: 1.2rem;
+    margin-left: 10px;
+    background: #fff;
+    border-radius: 50%;
+    width: 35px;
+    height: 35px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  h1 {
+    text-align: center;
+    font-size: 2.5rem;
+    margin: 20px 0 5px 0;
+    font-weight: 700;
+  }
+
+  h2 {
+    text-align: center;
+    font-size: 1.2rem;
+    margin-bottom: 30px;
+    font-weight: 400;
+  }
+
+  .sensor-box {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 20px;
+    padding: 0 20px;
+  }
+
+  .card {
+    background: #fff;
+    padding: 25px;
+    border-radius: 16px;
+    box-shadow: 0 6px 15px rgba(0,0,0,0.1);
+    transition: transform 0.3s, box-shadow 0.3s;
+  }
+
+  .card:hover { transform: scale(1.05); box-shadow: 0 10px 25px rgba(0,0,0,0.15); }
+  .value { font-size: 2rem; font-weight: 600; margin-top: 10px; }
+  .aroma { margin-top: 40px; font-size: 4rem; color: #5d4037; text-align: center; }
+  .status { margin-top: 10px; font-size: 1.5rem; font-weight: bold; text-align: center; }
+  footer { margin-top: 50px; font-size: 0.95rem; color: #555; text-align: center; padding-bottom: 20px; }
+</style>
+</head>
+<body>
+
+<header>
+  <div>فريق آفاق السياحة</div>
+  <div style="display:flex; align-items:center;"> 
+    <div id="langToggle">🌐</div>
+    <div style="margin-left:10px;">تحدي علوم المستقبل الموسم الخامس <img src="https://cdn-icons-png.flaticon.com/512/3135/3135715.png" alt="روبوت" width="30"></div>
+  </div>
+</header>
+
+<h1 id="mainTitle">نسمة: بوابة الضيافة الذكية</h1>
+<h2 id="subTitle">القيم المباشرة عبر Blynk Cloud</h2>
+
+<div class="sensor-box">
+  <div class="card">
+    <h3>درجة الحرارة 🌡️</h3>
+    <canvas id="tempGauge"></canvas>
+    <div class="value" id="temp">-- °C</div>
+  </div>
+  <div class="card">
+    <h3>الرطوبة 💧</h3>
+    <canvas id="humGauge"></canvas>
+    <div class="value" id="hum">-- %</div>
+  </div>
+  <div class="card">
+    <h3>جودة الهواء 🌬️</h3>
+    <canvas id="airGauge"></canvas>
+    <div class="value" id="air">--</div>
+  </div>
+  <div class="card">
+    <h3>مستوى الصوت 🔊</h3>
+    <canvas id="soundGauge"></canvas>
+    <div class="value" id="sound">--</div>
+  </div>
+</div>
+
+<div class="aroma" id="aromaIcon">🌸</div>
+<div class="status" id="aromaText">رائحة المسك</div>
+
+<footer>📡 تحديث كل ثانية من ESP32</footer>
+
+<script>
+const espIP = "http://192.168.4.1"; // ضع هنا IP الخاص بالـ ESP32
+
+function createGauge(ctx, max) {
+  return new Chart(ctx, {
+    type: 'doughnut',
+    data: { datasets: [{ data: [0, max], backgroundColor: ['#00796b','#eee'], borderWidth:0, cutout:'80%' }] },
+    options: { rotation:-90, circumference:180, plugins:{legend:{display:false}, tooltip:{enabled:false}} }
+  });
+}
+
+const tempGauge = createGauge(document.getElementById('tempGauge').getContext('2d'),50);
+const humGauge  = createGauge(document.getElementById('humGauge').getContext('2d'),100);
+const airGauge  = createGauge(document.getElementById('airGauge').getContext('2d'),1000);
+const soundGauge= createGauge(document.getElementById('soundGauge').getContext('2d'),1023);
+
+async function updateSensors() {
+  try {
+    const res = await fetch(`${espIP}/sensors`);
+    const data = await res.json();
+
+    document.getElementById("temp").innerText = data.temp.toFixed(1)+" °C";
+    document.getElementById("hum").innerText = data.hum.toFixed(1)+" %";
+    document.getElementById("air").innerText = data.air;
+    document.getElementById("sound").innerText = data.sound;
+
+    tempGauge.data.datasets[0].data[0]=data.temp; tempGauge.data.datasets[0].data[1]=50-data.temp; tempGauge.update();
+    humGauge.data.datasets[0].data[0]=data.hum; humGauge.data.datasets[0].data[1]=100-data.hum; humGauge.update();
+    airGauge.data.datasets[0].data[0]=data.air; airGauge.data.datasets[0].data[1]=1000-data.air; airGauge.update();
+    soundGauge.data.datasets[0].data[0]=data.sound; soundGauge.data.datasets[0].data[1]=1023-data.sound; soundGauge.update();
+
+    const aromaIcon=document.getElementById("aromaIcon");
+    const aromaText=document.getElementById("aromaText");
+    if(data.sound>=690){aromaIcon.textContent="☕"; aromaText.textContent="رائحة القهوة";}
+    else if(data.sound>=680 && data.sound<690){aromaIcon.textContent="🪵"; aromaText.textContent="رائحة العود";}
+    else{aromaIcon.textContent="🌸"; aromaText.textContent="رائحة المسك";}
+  } catch(err) { console.error("خطأ في الاتصال بالـ ESP32:",err); }
+}
+
+setInterval(updateSensors,1000);
+updateSensors();
+
+// تبديل اللغة
+const langToggle=document.getElementById("langToggle");
+let arabic=true;
+langToggle.onclick=()=>{
+  arabic=!arabic;
+  if(arabic){
+    document.documentElement.lang='ar';
+    document.documentElement.dir='rtl';
+    document.getElementById("mainTitle").innerText="نسمة: بوابة الضيافة الذكية";
+    document.getElementById("subTitle").innerText="القيم المباشرة عبر Blynk Cloud";
+  } else {
+    document.documentElement.lang='en';
+    document.documentElement.dir='ltr';
+    document.getElementById("mainTitle").innerText="Nasmah: Smart Hospitality Gateway";
+    document.getElementById("subTitle").innerText="Live Values via Blynk Cloud";
+  }
+};
+</script>
+</body>
+</html>
